@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Velai (வேலை) - AI Job & Talent Match Platform</title>
+    <meta name="description" content="Velai (வேலை) - AI Job Search Aggregator, RAG Resume Matcher & Automated Application Agent.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <!-- Background Glow Blobs -->
+    <div class="bg-blob blob-1"></div>
+    <div class="bg-blob blob-2"></div>
+
+    <!-- Navigation Header -->
+    <header class="app-header">
+        <div class="header-container">
+            <!-- Brand Logo with Animated Velai <-> வேலை -->
+            <a href="/" class="logo">
+                <div class="logo-icon">V</div>
+                <div class="logo-brand-container">
+                    <div class="logo-text-anim">
+                        <span class="logo-word english">Velai</span>
+                        <span class="logo-word tamil">வேலை</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Navigation Pills -->
+            <nav class="header-nav-pills">
+                <button id="nav-dashboard" class="nav-pill active"><i class="fa-solid fa-table-cells-large"></i> Dashboard</button>
+                <button id="nav-pipeline" class="nav-pill"><i class="fa-solid fa-users-rectangle"></i> Candidate Pipeline</button>
+                <button id="nav-screening" class="nav-pill"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Screening</button>
+                <button id="nav-analytics" class="nav-pill"><i class="fa-solid fa-chart-pie"></i> Analytics</button>
+                <button id="nav-settings" class="nav-pill"><i class="fa-solid fa-gear"></i> Settings</button>
+            </nav>
+
+            <!-- Right Action Buttons -->
+            <div class="header-right-actions">
+                <button id="open-notify-modal-btn" class="icon-action-btn" title="Subscribe to Job Notifications">
+                    <i class="fa-solid fa-bell"></i>
+                    <span class="dot-badge"></span>
+                </button>
+                <div id="user-profile-badge" class="user-avatar-menu hidden">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="User" class="user-avatar-img">
+                    <span id="user-display-name" class="user-name-text">Candidate</span>
+                    <button id="logout-btn" class="icon-btn" title="Logout" style="width: 24px; height: 24px;"><i class="fa-solid fa-right-from-bracket"></i></button>
+                </div>
+                <a href="/login" id="open-auth-modal-btn" class="btn btn-secondary nav-btn"><i class="fa-solid fa-right-to-bracket"></i> Sign In</a>
+                <button id="open-resume-modal-btn" class="btn btn-primary"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Resume</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-layout">
+        <!-- Hero Search Section -->
+        <section class="hero-section" style="max-width: 860px; margin: 0 auto 32px auto; text-align: center;">
+            <div id="user-welcome-banner" class="user-welcome-banner glass-card hidden" style="padding: 12px 20px; margin-bottom: 20px; border-radius: 16px;">
+                <i class="fa-solid fa-hand-sparkles highlight"></i> Welcome back, <strong id="hero-user-name">Candidate</strong>! (<span id="hero-user-email">user@velai.ai</span>)
+            </div>
+            <h1 style="font-family: var(--font-heading); font-size: 2.6rem; font-weight: 800; color: var(--text-main); margin-bottom: 12px;">
+                Discover Your Next Role on <span class="highlight">Velai</span> (வேலை)
+            </h1>
+            <p style="color: var(--text-muted); font-size: 1.05rem; margin-bottom: 24px;">
+                Real-time job aggregator & RAG AI candidate match engine. Search live listings or upload your resume for instant recommendations.
+            </p>
+            
+            <form id="search-form" class="glass-card" style="padding: 12px 16px; display: flex; align-items: center; gap: 12px; border-radius: 30px; box-shadow: var(--shadow-card);" autocomplete="off">
+                <div style="flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 12px; position: relative;">
+                    <i class="fa-solid fa-magnifying-glass highlight"></i>
+                    <input type="text" id="role-input" placeholder="Role (e.g. Software Engineer, Marketing)" required style="border: none; outline: none; width: 100%; font-size: 0.95rem; font-family: var(--font-body); background: transparent;">
+                    <div id="suggestions-dropdown" class="suggestions-dropdown glass-card hidden"></div>
+                </div>
+                <div style="width: 1px; height: 28px; background: var(--border-color);"></div>
+                <div style="flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 12px; position: relative;">
+                    <i class="fa-solid fa-location-dot highlight"></i>
+                    <input type="text" id="location-input" placeholder="Location (e.g. Remote, Bengaluru, Chennai)" style="border: none; outline: none; width: 100%; font-size: 0.95rem; font-family: var(--font-body); background: transparent;">
+                    <div id="location-suggestions-dropdown" class="suggestions-dropdown glass-card hidden"></div>
+                </div>
+                <button type="submit" id="search-btn" class="btn btn-primary" style="padding: 12px 28px; border-radius: 24px;">
+                    Find Jobs <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+        </section>
+
+        <!-- Candidate Profile Summary Card (When Resume Uploaded) -->
+        <section id="candidate-profile-section" class="glass-card hidden" style="padding: 20px 24px; margin-bottom: 32px; background: #FFFFFF;">
+            <div class="profile-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <div class="profile-title" style="display: flex; align-items: center; gap: 10px;">
+                    <h4 style="font-family: var(--font-heading); font-size: 1.1rem; color: var(--text-main);"><i class="fa-solid fa-id-card highlight"></i> RAG Resume Analysis (<span id="profile-filename">resume.pdf</span>)</h4>
+                    <span id="profile-role-badge" class="badge">Candidate</span>
+                </div>
+                <button id="clear-profile-btn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-arrows-rotate"></i> Change Resume</button>
+            </div>
+            <div class="profile-grid" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px;">
+                <div>
+                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-brain highlight"></i> Parsed Skills:</span>
+                    <div id="profile-skills" class="skills-tags" style="margin-top: 6px;"></div>
+                </div>
+                <div>
+                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-user-clock highlight"></i> Experience:</span>
+                    <div id="profile-exp" style="font-weight: 700; color: var(--text-main); margin-top: 4px;">0 Yrs</div>
+                </div>
+                <div>
+                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-graduation-cap highlight"></i> Degree:</span>
+                    <div id="profile-edu" style="font-weight: 700; color: var(--text-main); margin-top: 4px;">Degree</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Initial Loader -->
+        <div id="loader" class="loader-container hidden">
+            <div class="spinner"></div>
+            <p id="loader-msg" style="color: var(--text-muted); font-size: 0.9rem;">Fetching latest job listings...</p>
+        </div>
+
+        <!-- Job Status Analytics Section (Matching Mockup design) -->
+        <section class="status-analytics-section">
+            <h3 class="section-title">Job Status</h3>
+            <div class="analytics-grid">
+                <!-- Card 1: Total Job -->
+                <div class="analytic-card">
+                    <div>
+                        <div class="analytic-top">
+                            <span class="analytic-title">Total Job</span>
+                            <button class="analytic-arrow-btn" title="View details">↗</button>
+                        </div>
+                        <div class="analytic-value-row">
+                            <span id="total-jobs-count" class="analytic-number">120</span>
+                            <span class="badge-growth positive"><i class="fa-solid fa-arrow-up"></i> 24%</span>
+                        </div>
+                        <p class="analytic-subtext">Increase Vs Last month</p>
+                    </div>
+                    <div class="analytic-viz-container">
+                        <div class="mini-bar-chart">
+                            <div class="bar-col yellow" style="height: 30px;"></div>
+                            <div class="bar-col red" style="height: 48px;"></div>
+                            <div class="bar-col yellow" style="height: 22px;"></div>
+                            <div class="bar-col red" style="height: 40px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Active Job / AI Recommendations -->
+                <div class="analytic-card">
+                    <div>
+                        <div class="analytic-top">
+                            <span class="analytic-title">AI Recommendation</span>
+                            <button class="analytic-arrow-btn" title="View details">↗</button>
+                        </div>
+                        <div class="analytic-value-row">
+                            <span id="active-jobs-count" class="analytic-number">85</span>
+                            <span class="badge-growth positive"><i class="fa-solid fa-arrow-up"></i> 48%</span>
+                        </div>
+                        <p class="analytic-subtext">Increase Vs Last month</p>
+                    </div>
+                    <div class="analytic-viz-container">
+                        <div class="radial-gauge-wrap">
+                            <svg class="radial-gauge-svg" viewBox="0 0 100 50">
+                                <path d="M 10 45 A 35 35 0 0 1 90 45" fill="none" stroke="#E4E4E7" stroke-width="10" stroke-linecap="round"/>
+                                <path d="M 10 45 A 35 35 0 0 1 72 18" fill="none" stroke="#F59E0B" stroke-width="10" stroke-linecap="round"/>
+                                <path d="M 72 18 A 35 35 0 0 1 88 36" fill="none" stroke="#E05638" stroke-width="10" stroke-linecap="round"/>
+                            </svg>
+                            <span class="gauge-score-label">48%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Deactivate Job / Applications & Saved -->
+                <div class="analytic-card">
+                    <div>
+                        <div class="analytic-top">
+                            <span class="analytic-title">Deactivate Job</span>
+                            <button class="analytic-arrow-btn" title="View details">↗</button>
+                        </div>
+                        <div class="analytic-value-row">
+                            <span id="deactive-jobs-count" class="analytic-number">35</span>
+                            <span class="badge-growth negative"><i class="fa-solid fa-arrow-down"></i> 24%</span>
+                        </div>
+                        <p class="analytic-subtext">Increase Vs Last month</p>
+                    </div>
+                    <div class="analytic-viz-container">
+                        <div class="hatch-progress-wrap">
+                            <div class="hatch-score-label">48%</div>
+                            <div class="hatch-progress-bar">
+                                <div class="hatch-fill-solid"></div>
+                                <div class="hatch-fill-pattern"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Candidate Pipeline Container (Shown when Pipeline tab is active) -->
+        <section id="pipeline-section" class="pipeline-view-container hidden" style="margin-bottom: 32px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="font-family: var(--font-heading); font-size: 1.4rem; color: var(--text-main);"><i class="fa-solid fa-users-rectangle highlight"></i> Candidate Pipeline Tracker</h3>
+                <span class="badge">Real-time Stage Tracking</span>
+            </div>
+            <div class="pipeline-stage-columns">
+                <div class="pipeline-col">
+                    <div class="pipeline-col-title"><span>1. Applied</span> <span class="badge">3</span></div>
+                    <div class="pipeline-card-item">
+                        <strong style="font-size: 0.9rem; color: var(--text-main);">Software Engineer</strong>
+                        <div style="font-size: 0.78rem; color: var(--text-muted);">Acme Corp • Applied Yesterday</div>
+                    </div>
+                    <div class="pipeline-card-item">
+                        <strong style="font-size: 0.9rem; color: var(--text-main);">Frontend Developer</strong>
+                        <div style="font-size: 0.78rem; color: var(--text-muted);">TechLabs • Applied 3 days ago</div>
+                    </div>
+                </div>
+                <div class="pipeline-col">
+                    <div class="pipeline-col-title"><span>2. AI Screened</span> <span class="badge">2</span></div>
+                    <div class="pipeline-card-item">
+                        <strong style="font-size: 0.9rem; color: var(--text-main);">Data Analyst</strong>
+                        <div style="font-size: 0.78rem; color: var(--accent-green); font-weight: 600;">94% RAG Match Score</div>
+                    </div>
+                </div>
+                <div class="pipeline-col">
+                    <div class="pipeline-col-title"><span>3. Shortlisted</span> <span class="badge">1</span></div>
+                    <div class="pipeline-card-item">
+                        <strong style="font-size: 0.9rem; color: var(--text-main);">Python Backend Developer</strong>
+                        <div style="font-size: 0.78rem; color: var(--primary); font-weight: 600;">Interview Requested</div>
+                    </div>
+                </div>
+                <div class="pipeline-col">
+                    <div class="pipeline-col-title"><span>4. Outcome</span> <span class="badge">0</span></div>
+                    <div style="font-size: 0.8rem; color: var(--text-dim); text-align: center; padding: 20px 0;">No completed outcomes yet</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Dashboard Section -->
+        <section id="dashboard" class="dashboard-section">
+            <!-- Feed Mode Toggle Pills -->
+            <div class="feed-mode-bar" style="display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap;">
+                <button id="mode-recent-btn" class="btn btn-accent mode-btn active"><i class="fa-solid fa-clock"></i> All Recent Listings</button>
+                <button id="mode-rag-btn" class="btn btn-secondary mode-btn hidden"><i class="fa-solid fa-microchip highlight"></i> RAG AI Recommendations</button>
+                <button id="mode-saved-btn" class="btn btn-secondary mode-btn"><i class="fa-regular fa-bookmark highlight"></i> Saved Jobs (<span id="saved-jobs-count">0</span>)</button>
+                <button id="mode-tracker-btn" class="btn btn-secondary mode-btn"><i class="fa-solid fa-list-check highlight"></i> Applications (<span id="tracked-apps-count">0</span>)</button>
+            </div>
+
+            <!-- Job Listings Header & Search Bar -->
+            <div class="listings-header-bar">
+                <h3 class="listings-title">Job Listings</h3>
+                <div class="listings-search-toolbar">
+                    <div class="toolbar-search-input-wrap">
+                        <i class="fa-solid fa-magnifying-glass toolbar-search-icon"></i>
+                        <input type="text" id="quick-filter-input" placeholder="Filter title, company, location...">
+                    </div>
+                    <button id="alert-this-search-btn" class="toolbar-filter-btn" title="Filter & Alerts"><i class="fa-solid fa-sliders"></i></button>
+                </div>
+            </div>
+
+            <!-- Dashboard Grid (Job Cards + Detail Drawer) -->
+            <div class="dashboard-grid">
+                <!-- Left: Job Cards Grid -->
+                <div class="jobs-list-column">
+                    <div id="jobs-grid" class="jobs-grid">
+                        <!-- Dynamic Job Cards rendered here -->
+                    </div>
+
+                    <!-- Infinite Scroll Loader -->
+                    <div id="infinite-scroll-loader" class="loader-container hidden" style="padding: 24px 0;">
+                        <div class="spinner" style="width: 28px; height: 28px;"></div>
+                        <span style="font-size: 0.85rem; color: var(--text-muted);">Loading more jobs...</span>
+                    </div>
+                </div>
+
+                <!-- Right: Job Detail Drawer -->
+                <aside id="job-drawer" class="job-drawer">
+                    <div class="drawer-header">
+                        <span id="drawer-source" class="badge">Source</span>
+                        <button id="close-drawer-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="drawer-body">
+                        <h2 id="drawer-title" class="drawer-job-title">Select a job to view details</h2>
+                        <h4 id="drawer-company" class="drawer-company-name">Company Name</h4>
+                        
+                        <div class="drawer-meta-grid">
+                            <div class="meta-card"><i class="fa-solid fa-location-dot highlight"></i> <span id="drawer-location">Location</span></div>
+                            <div class="meta-card"><i class="fa-solid fa-indian-rupee-sign highlight"></i> <span id="drawer-salary">Salary</span></div>
+                            <div class="meta-card"><i class="fa-solid fa-user-clock highlight"></i> <span id="drawer-exp">Experience</span></div>
+                        </div>
+
+                        <!-- RAG AI Match Box -->
+                        <div id="drawer-rag-box" class="rag-match-box hidden">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <span class="rag-label" style="font-size: 0.85rem; font-weight: 700; color: var(--primary);"><i class="fa-solid fa-microchip"></i> RAG AI Recommendation</span>
+                                <span id="drawer-match-badge" class="match-score-badge">94% Match</span>
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">Matching Skills:</span>
+                                <div id="drawer-matching-skills" class="skills-tags" style="margin-top: 4px;"></div>
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">Growth Areas:</span>
+                                <div id="drawer-missing-skills" class="skills-tags" style="margin-top: 4px;"></div>
+                            </div>
+                            <p id="drawer-rag-reason" style="font-size: 0.82rem; color: var(--text-main); margin-top: 8px; line-height: 1.4;"></p>
+                        </div>
+
+                        <div class="drawer-section">
+                            <h5>Key Skills Required</h5>
+                            <div id="drawer-skills" class="skills-tags"></div>
+                        </div>
+
+                        <div class="drawer-section">
+                            <h5>Job Overview & Description</h5>
+                            <p id="drawer-description" class="drawer-desc-text">Select any job from the list to view full description and launch AI applicant agent.</p>
+                        </div>
+                    </div>
+
+                    <div class="drawer-footer">
+                        <button id="drawer-save-btn" class="btn btn-secondary" style="width: 100%;"><i class="fa-regular fa-bookmark"></i> Save Job</button>
+                        <a id="drawer-url" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="width: 100%;"><i class="fa-solid fa-arrow-up-right-from-square"></i> Direct Link</a>
+                        <button id="drawer-apply-btn" class="btn btn-primary" style="width: 100%;"><i class="fa-solid fa-robot"></i> Apply with AI Agent</button>
+                    </div>
+                </aside>
+            </div>
+        </section>
+    </main>
+
+    <!-- Resume Upload RAG Modal -->
+    <div id="resume-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-file-arrow-up highlight"></i> RAG Resume Match Engine</h3>
+                <button id="close-resume-modal-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="resume-upload-form" class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">Upload your resume (PDF/DOCX). Velai's RAG pipeline parses your skills, generates vector embeddings, and semantic-searches for optimal job matches.</p>
+                
+                <div id="resume-dropzone" style="border: 2px dashed var(--border-color); border-radius: 18px; padding: 28px; text-align: center; background: var(--bg-canvas); cursor: pointer; margin-bottom: 16px;">
+                    <i class="fa-solid fa-cloud-arrow-up highlight" style="font-size: 2.2rem; margin-bottom: 10px;"></i>
+                    <p style="font-size: 0.9rem; font-weight: 600; color: var(--text-main);">Click or Drag & Drop Resume (PDF / DOCX)</p>
+                    <input type="file" id="resume-file-input" accept=".pdf,.docx,.doc,.txt" required hidden>
+                    <span id="selected-file-name" style="font-size: 0.8rem; color: var(--text-dim); display: block; margin-top: 6px;">No file selected</span>
+                </div>
+
+                <div id="resume-status-msg" class="hidden" style="font-size: 0.85rem; padding: 10px; border-radius: 10px; margin-bottom: 14px;"></div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" id="cancel-resume-btn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" id="start-rag-btn" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> Run AI Match</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Email Settings Modal -->
+    <div id="settings-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-gear highlight"></i> Email Notifications Settings</h3>
+                <button id="close-settings-modal-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="settings-form" class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">Configure your SMTP credentials to receive instant Velai job alerts:</p>
+
+                <div class="form-group">
+                    <label for="smtp-server-input">SMTP Server</label>
+                    <input type="text" id="smtp-server-input" value="smtp.gmail.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="smtp-port-input">SMTP Port</label>
+                    <input type="number" id="smtp-port-input" value="587" required>
+                </div>
+                <div class="form-group">
+                    <label for="smtp-user-input">Email Address</label>
+                    <input type="email" id="smtp-user-input" placeholder="you@gmail.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="smtp-pass-input">Google App Password</label>
+                    <input type="password" id="smtp-pass-input" placeholder="16-character App Password" required>
+                </div>
+
+                <div id="settings-alert-msg" class="hidden"></div>
+
+                <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 20px;">
+                    <button type="button" id="test-email-btn" class="btn btn-secondary"><i class="fa-solid fa-paper-plane"></i> Test Email</button>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" id="cancel-settings-btn" class="btn btn-secondary">Cancel</button>
+                        <button type="submit" id="save-settings-btn" class="btn btn-primary">Save</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Subscribe Notify Me Modal -->
+    <div id="notify-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-bell highlight"></i> Subscribe to Job Alerts</h3>
+                <button id="close-notify-modal-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="notify-form" class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">Receive email alerts whenever new matching roles are posted on Velai.</p>
+                <div class="form-group">
+                    <label for="notify-email">Email Address</label>
+                    <input type="email" id="notify-email" placeholder="name@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="notify-role">Role Interest</label>
+                    <input type="text" id="notify-role" placeholder="e.g. Python Developer" required>
+                </div>
+                <div class="form-group">
+                    <label for="notify-location">Target Location</label>
+                    <input type="text" id="notify-location" placeholder="e.g. Remote, Bengaluru">
+                </div>
+
+                <div id="notify-alert-msg" class="hidden"></div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+                    <button type="button" id="cancel-notify-btn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" id="submit-notify-btn" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Subscribe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Apply Agent Modal -->
+    <div id="apply-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-robot highlight"></i> AI Application Agent</h3>
+                <button id="close-modal-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="apply-form" class="modal-body">
+                <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">Confirm candidate details for automated agent submission:</p>
+                <div class="form-group">
+                    <label for="applicant-name">Full Name</label>
+                    <input type="text" id="applicant-name" placeholder="John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label for="applicant-email">Email Address</label>
+                    <input type="email" id="applicant-email" placeholder="john.doe@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="applicant-phone">Phone Number</label>
+                    <input type="tel" id="applicant-phone" placeholder="+91 9876543210">
+                </div>
+
+                <div id="agent-status-box" class="hidden" style="background: var(--bg-canvas); padding: 14px; border-radius: 14px; margin-bottom: 16px;">
+                    <span id="agent-status-badge" class="badge">In Progress</span>
+                    <div id="agent-logs" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 8px;"></div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" id="cancel-modal-btn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" id="start-apply-btn" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Launch Agent</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-lock highlight"></i> Account Access</h3>
+                <button id="close-auth-modal-btn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                <button id="tab-login-btn" class="btn btn-secondary active" style="flex:1;">Sign In</button>
+                <button id="tab-register-btn" class="btn btn-secondary" style="flex:1;">Create Account</button>
+            </div>
+            
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <input type="email" id="login-email" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" placeholder="••••••••" required>
+                </div>
+                <div id="login-error" class="hidden" style="color: var(--accent-red); font-size: 0.85rem; margin-bottom: 10px;"></div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" id="cancel-auth-btn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" id="submit-login-btn" class="btn btn-primary">Sign In</button>
+                </div>
+            </form>
+
+            <form id="register-form" class="hidden">
+                <div class="form-group">
+                    <label for="reg-fullname">Full Name</label>
+                    <input type="text" id="reg-fullname" placeholder="John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">Email Address</label>
+                    <input type="email" id="reg-email" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Password</label>
+                    <input type="password" id="reg-password" placeholder="••••••••" required minlength="6">
+                </div>
+                <div id="register-error" class="hidden" style="color: var(--accent-red); font-size: 0.85rem; margin-bottom: 10px;"></div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" id="cancel-reg-btn" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" id="submit-register-btn" class="btn btn-primary">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/app.js?v=3.5.4"></script>
+</body>
+</html>

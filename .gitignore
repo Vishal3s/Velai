@@ -1,0 +1,47 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python Bytecode & Cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual Environments
+venv/
+env/
+.venv/
+ENV/
+
+# Local Data & Database Backups
+in_memory_db_backup.json
+subscriptions.json
+config.json
+*.db
+*.sqlite
+*.sqlite3
+
+# User Uploaded Resumes & Static Uploads
+uploads/*
+!uploads/.gitkeep
+
+# FAISS Vector Index & Model Cache
+*.index
+*.faiss
+*.bin
+*.pkl
+.cache/
+
+# Temporary Scratch Files & Logs
+scratch/
+*.log
+
+# IDE & System Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

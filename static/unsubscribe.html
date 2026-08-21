@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unsubscribe - Velai (வேலை)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/styles.css">
+    <style>
+        .unsub-container {
+            max-width: 500px;
+            margin: 100px auto;
+            padding: 40px 30px;
+            text-align: center;
+            background: #FFFFFF;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-card);
+        }
+        .unsub-icon {
+            font-size: 3rem;
+            color: var(--primary);
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="unsub-container">
+        <div class="unsub-icon"><i class="fa-solid fa-bell-slash"></i></div>
+        <h2 id="unsub-title" style="margin-bottom: 12px; font-family: var(--font-heading);">Processing Unsubscribe Request...</h2>
+        <p id="unsub-msg" style="color: var(--text-muted); line-height: 1.6; margin-bottom: 24px;">Please wait while we update your notification settings.</p>
+        <a href="/" class="btn btn-primary"><i class="fa-solid fa-house"></i> Return to Velai Dashboard</a>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const params = new URLSearchParams(window.location.search);
+            const token = params.get('token');
+            const titleEl = document.getElementById('unsub-title');
+            const msgEl = document.getElementById('unsub-msg');
+
+            if (!token) {
+                titleEl.textContent = 'Invalid Request';
+                msgEl.textContent = 'No unsubscribe token was provided in the link.';
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/unsubscribe?token=${encodeURIComponent(token)}`);
+                const data = await res.json();
+
+                if (res.ok) {
+                    titleEl.textContent = 'Successfully Unsubscribed';
+                    titleEl.style.color = 'var(--accent-green)';
+                    msgEl.textContent = data.message || 'You will no longer receive job notification emails for this alert.';
+                } else {
+                    titleEl.textContent = 'Unsubscribe Failed';
+                    titleEl.style.color = 'var(--accent-red)';
+                    msgEl.textContent = data.detail || 'The unsubscribe token is invalid or has already been used.';
+                }
+            } catch (err) {
+                titleEl.textContent = 'Error';
+                titleEl.style.color = 'var(--accent-red)';
+                msgEl.textContent = 'An error occurred while connecting to the server.';
+            }
+        });
+    </script>
+</body>
+</html>
