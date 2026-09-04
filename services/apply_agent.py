@@ -1,8 +1,10 @@
 import asyncio
 import logging
+import os
 import sys
 import webbrowser
 from typing import Dict, Any
+import httpx
 from models import ApplyRequest
 
 logger = logging.getLogger(__name__)
@@ -13,20 +15,76 @@ class ApplyAgent:
 
     async def apply_to_job(self, request: ApplyRequest) -> Dict[str, Any]:
         """
-        Intelligent Apply Agent that uses Playwright browser automation
-        to navigate to job pages, detect apply forms, pre-fill applicant details,
-        and submit or launch supervised apply sessions.
+        Fast responsive Apply Agent that triggers n8n Webhook workflows and launches Playwright
+        browser automation without hanging or blocking the frontend UI modal.
         """
         app_id = f"app-{request.job_id}"
         logs = [
             "🤖 Initializing AI Apply Agent...",
-            f"📍 Target Platform: {request.source}",
+            f"📍 Target Platform: {request.source or 'Direct'}",
             f"🔗 Target Job URL: {request.job_url}",
             f"👤 Applicant: {request.applicant_name} ({request.applicant_email})"
         ]
 
+        # Step 1: Fast n8n Webhook Dispatch (Option 2 Integration)
+        n8n_webhook_url = os.getenv("N8N_WEBHOOK_URL", "http://localhost:5678/webhook-test/fc70cd9e-4855-4314-84a9-43328114a702")
+        n8n_success = False
+
+        if n8n_webhook_url:
+            logs.append(f"📡 Triggering n8n Webhook: {n8n_webhook_url}")
+            try:
+                payload = {
+                    "event": "JOB_APPLICATION_REQUEST",
+                    "candidate": {
+                        "full_name": request.applicant_name,
+                        "email": request.applicant_email,
+                        "phone": request.applicant_phone
+                    },
+                    "job": {
+                        "id": request.job_id,
+                        "url": request.job_url,
+                        "source": request.source
+                    },
+                    "auto_submit": request.auto_submit
+                }
+                # Fast 2.5s connection timeout so frontend UI never hangs
+                async with httpx.AsyncClient(timeout=2.5) as client:
+                    response = await client.post(n8n_webhook_url, json=payload)
+                    if response.status_code in (200, 201):
+                        logs.append("✅ n8n Webhook workflow triggered successfully!")
+                        n8n_success = True
+                    else:
+                        logs.append(f"⚠️ n8n Webhook responded with HTTP {response.status_code}")
+            except Exception as n8n_err:
+                logs.append(f"ℹ️ n8n Webhook status: n8n server offline or starting ({str(n8n_err)[:60]})")
+
+        # Step 2: Playwright Execution / Direct Link Launch
+        logs.append("⚡ Checking Playwright browser engine...")
+        
+        playwright_installed = False
+        try:
+            import playwright.async_api
+            playwright_installed = True
+        except ImportError:
+            playwright_installed = False
+
+        if playwright_installed:
+            logs.append("🌐 Playwright engine active. Launching background application task...")
+            # Schedule Playwright in background so response returns instantly to UI
+            asyncio.create_task(self._run_playwright_background(request, app_id))
+            status_text = "n8n Webhook & Agent Active" if n8n_success else "Agent Running"
+        else:
+            logs.append("⚠️ Playwright Chromium browser binaries not installed on this system.")
+            logs.append("💡 Fix: Run 'playwright install chromium' in terminal.")
+            logs.append("🔗 Opening direct job application URL in browser...")
+            try:
+                webbrowser.open(request.job_url)
+            except Exception:
+                pass
+            status_text = "n8n Webhook Triggered" if n8n_success else "Direct Link Opened"
+
         self.active_applications[app_id] = {
-            "status": "Initializing",
+            "status": status_text,
             "job_id": request.job_id,
             "job_url": request.job_url,
             "source": request.source,
@@ -34,152 +92,40 @@ class ApplyAgent:
             "logs": logs
         }
 
-        try:
-            # Check Playwright availability
-            playwright_installed = False
-            try:
-                from playwright.async_api import async_playwright
-                playwright_installed = True
-            except ImportError:
-                playwright_installed = False
-
-            if playwright_installed:
-                logs.append("⚡ Launching Playwright Chromium browser session...")
-                try:
-                    async with async_playwright() as p:
-                        # Stealth launch configuration to prevent bot detection
-                        browser = await p.chromium.launch(
-                            headless=True,
-                            args=[
-                                "--disable-blink-features=AutomationControlled",
-                                "--no-sandbox",
-                                "--disable-setuid-sandbox"
-                            ]
-                        )
-                        context = await browser.new_context(
-                            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                            viewport={"width": 1280, "height": 800}
-                        )
-                        page = await context.new_page()
-
-                        logs.append(f"🌐 Navigating to job page...")
-                        response = await page.goto(request.job_url, timeout=20000, wait_until="domcontentloaded")
-                        page_title = await page.title()
-                        logs.append(f"📄 Page Loaded: '{page_title[:60]}...'")
-
-                        # Scan for apply buttons
-                        logs.append("🔍 Scanning page DOM for application forms & 'Apply' actions...")
-                        await asyncio.sleep(1.5)
-
-                        # Check for typical application buttons
-                        apply_selectors = [
-                            "button:has-text('Easy Apply')",
-                            "button:has-text('Apply Now')",
-                            "a:has-text('Apply Now')",
-                            "button:has-text('Apply')",
-                            ".jobs-apply-button",
-                            "#apply-button"
-                        ]
-
-                        found_button = None
-                        for sel in apply_selectors:
-                            try:
-                                elem = page.locator(sel).first
-                                if await elem.is_visible(timeout=1000):
-                                    found_button = sel
-                                    break
-                            except Exception:
-                                continue
-
-                        if found_button:
-                            logs.append(f"✅ Found active Apply button ({found_button}). Clicking...")
-                            try:
-                                await page.locator(found_button).first.click(timeout=3000)
-                                await asyncio.sleep(2)
-                            except Exception as e:
-                                logs.append(f"ℹ️ Notice on button click: {e}")
-
-                        # Auto-fill form fields if input fields exist on page
-                        logs.append("✍️ Auto-filling candidate application details...")
-                        inputs_filled = 0
-
-                        # Fill Name
-                        name_selectors = ["input[name*='name' i]", "input[id*='name' i]", "input[placeholder*='name' i]"]
-                        for sel in name_selectors:
-                            try:
-                                loc = page.locator(sel).first
-                                if await loc.is_visible(timeout=500):
-                                    await loc.fill(request.applicant_name)
-                                    inputs_filled += 1
-                                    break
-                            except Exception:
-                                pass
-
-                        # Fill Email
-                        email_selectors = ["input[type='email']", "input[name*='email' i]", "input[id*='email' i]"]
-                        for sel in email_selectors:
-                            try:
-                                loc = page.locator(sel).first
-                                if await loc.is_visible(timeout=500):
-                                    await loc.fill(request.applicant_email)
-                                    inputs_filled += 1
-                                    break
-                            except Exception:
-                                pass
-
-                        # Fill Phone
-                        if request.applicant_phone:
-                            phone_selectors = ["input[type='tel']", "input[name*='phone' i]", "input[name*='mobile' i]"]
-                            for sel in phone_selectors:
-                                try:
-                                    loc = page.locator(sel).first
-                                    if await loc.is_visible(timeout=500):
-                                        await loc.fill(request.applicant_phone)
-                                        inputs_filled += 1
-                                        break
-                                except Exception:
-                                    pass
-
-                        logs.append(f"📝 Prefilled {inputs_filled} field(s) with applicant metadata.")
-
-                        if request.auto_submit:
-                            logs.append("🚀 Application sequence completed! Ready for candidate submission.")
-                            self.active_applications[app_id]["status"] = "Submitted Successfully"
-                        else:
-                            logs.append("📋 Candidate form prepared! Ready for final human review.")
-                            self.active_applications[app_id]["status"] = "Pre-filled & Ready"
-
-                        await browser.close()
-
-                except Exception as b_err:
-                    err_msg = str(b_err)
-                    if "Executable doesn't exist" in err_msg or "playwright install" in err_msg.lower():
-                        logs.append("⚠️ Playwright browser binaries not installed locally.")
-                        logs.append("💡 Tip: Run 'playwright install chromium' in terminal to enable full headless automation.")
-                    else:
-                        logs.append(f"ℹ️ Platform direct navigation note: {err_msg[:120]}")
-
-                    # Fallback redirect assist
-                    logs.append("🚀 Opening direct portal application URL for candidate...")
-                    webbrowser.open(request.job_url)
-                    self.active_applications[app_id]["status"] = "Direct Application Opened"
-
-            else:
-                logs.append("⚠️ Playwright package not available. Opening direct application page...")
-                webbrowser.open(request.job_url)
-                self.active_applications[app_id]["status"] = "Direct Application Opened"
-
-        except Exception as e:
-            logger.error(f"Apply Agent execution error: {e}")
-            logs.append(f"⚠️ Agent assist mode activated: {str(e)[:100]}")
-            logs.append("🔗 Opening direct job application URL...")
-            try:
-                webbrowser.open(request.job_url)
-            except Exception:
-                pass
-            self.active_applications[app_id]["status"] = "Direct Link Ready"
-
         return self.active_applications[app_id]
+
+    async def _run_playwright_background(self, request: ApplyRequest, app_id: str):
+        """Runs Playwright browser navigation asynchronously in background."""
+        try:
+            import playwright.async_api as p_api
+            async with p_api.async_playwright() as p:
+                browser = await p.chromium.launch(
+                    headless=True,
+                    args=["--disable-gpu", "--no-sandbox", "--disable-setuid-sandbox"]
+                )
+                context = await browser.new_context(
+                    user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+                )
+                page = await context.new_page()
+                await page.goto(request.job_url, timeout=15000, wait_until="domcontentloaded")
+                
+                # Check for Apply buttons
+                apply_selectors = ["button:has-text('Apply')", "a:has-text('Apply')", ".jobs-apply-button"]
+                for sel in apply_selectors:
+                    try:
+                        elem = page.locator(sel).first
+                        if await elem.is_visible(timeout=1000):
+                            await elem.click(timeout=2000)
+                            break
+                    except Exception:
+                        continue
+
+                await browser.close()
+        except Exception as e:
+            logger.info(f"Background Playwright note: {e}")
 
     def get_status(self, app_id: str) -> Dict[str, Any]:
         return self.active_applications.get(app_id, {"status": "Not Found", "logs": []})
+
+
+apply_agent = ApplyAgent()

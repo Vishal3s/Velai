@@ -41,6 +41,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const navSettings = document.getElementById('nav-settings');
     const pipelineSection = document.getElementById('pipeline-section');
     const quickFilterInput = document.getElementById('quick-filter-input');
+    const filterSourceBtn = document.getElementById('filter-source-btn');
+    const sourceFilterPanel = document.getElementById('source-filter-panel');
+    const sourceFilterChips = document.getElementById('source-filter-chips');
+    let selectedSources = new Set();
 
     // Feed Mode Elements
     const modeRecentBtn = document.getElementById('mode-recent-btn');
@@ -379,6 +383,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (append) {
                     recentJobs = [...recentJobs, ...data.jobs];
                     currentJobs = recentJobs;
+                    
+                    // Merge location groups
+                    if (data.location_groups) {
+                        for (const cat in data.location_groups) {
+                            if (locationGroups[cat]) {
+                                locationGroups[cat] = [...locationGroups[cat], ...data.location_groups[cat]];
+                            } else {
+                                locationGroups[cat] = data.location_groups[cat];
+                            }
+                        }
+                    }
+                    
                     appendJobCards(data.jobs);
                 } else {
                     recentJobs = data.jobs;
@@ -729,10 +745,35 @@ document.addEventListener('DOMContentLoaded', () => {
                 return `<span class="badge ${cls}">${src}</span>`;
             }).join('');
         }
+        
+        // Generate Source Filter Chips
+        if (sourceFilterChips && currentJobs) {
+            const allSources = Array.from(new Set(currentJobs.map(j => j.source))).filter(Boolean);
+            sourceFilterChips.innerHTML = allSources.map(src => {
+                const isActive = selectedSources.has(src);
+                return `<button class="btn btn-sm source-chip ${isActive ? 'btn-primary' : 'btn-secondary'}" data-source="${src}" style="border-radius: 14px; padding: 4px 12px; cursor: pointer; border: none;">${src}</button>`;
+            }).join('');
+            
+            sourceFilterChips.querySelectorAll('.source-chip').forEach(btn => {
+                btn.onclick = () => {
+                    const src = btn.getAttribute('data-source');
+                    if (selectedSources.has(src)) {
+                        selectedSources.delete(src);
+                        btn.classList.remove('btn-primary');
+                        btn.classList.add('btn-secondary');
+                    } else {
+                        selectedSources.add(src);
+                        btn.classList.remove('btn-secondary');
+                        btn.classList.add('btn-primary');
+                    }
+                    applyFilters();
+                };
+            });
+        }
 
         activeTab = Object.keys(locationGroups)[0] || 'All Jobs';
         renderLocationTabs();
-        renderJobs(locationGroups[activeTab] || currentJobs);
+        applyFilters();
 
         if (currentJobs.length > 0) {
             selectJob(currentJobs[0]);
@@ -760,8 +801,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 locationTabs.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
 
-                const filteredJobs = locationGroups[cat] || currentJobs;
-                renderJobs(filteredJobs);
+                applyFilters();
             });
         });
     }
@@ -793,25 +833,39 @@ document.addEventListener('DOMContentLoaded', () => {
         attachCardListeners();
     }
 
-    // 9b. Live Multi-Field Filter Input Handler
-    if (quickFilterInput) {
-        quickFilterInput.addEventListener('input', () => {
-            const query = quickFilterInput.value.trim().toLowerCase();
-            if (!query) {
-                renderJobs(locationGroups[activeTab] || currentJobs);
-                return;
+    // 9b. Unified Filter Logic
+    function applyFilters() {
+        const query = quickFilterInput ? quickFilterInput.value.trim().toLowerCase() : '';
+        const baseList = locationGroups[activeTab] || currentJobs;
+        
+        const filtered = baseList.filter(j => {
+            // Apply Source Filter
+            if (selectedSources.size > 0 && !selectedSources.has(j.source)) {
+                return false;
             }
-
-            const baseList = locationGroups[activeTab] || currentJobs;
-            const filtered = baseList.filter(j => {
+            // Apply Text Filter
+            if (query) {
                 const title = (j.title || '').toLowerCase();
                 const company = (j.company || '').toLowerCase();
                 const loc = (j.location || '').toLowerCase();
                 const skills = (j.skills ? j.skills.join(' ') : '').toLowerCase();
-                return title.includes(query) || company.includes(query) || loc.includes(query) || skills.includes(query);
-            });
+                if (!(title.includes(query) || company.includes(query) || loc.includes(query) || skills.includes(query))) {
+                    return false;
+                }
+            }
+            return true;
+        });
 
-            renderJobs(filtered);
+        renderJobs(filtered);
+    }
+
+    if (quickFilterInput) {
+        quickFilterInput.addEventListener('input', applyFilters);
+    }
+    
+    if (filterSourceBtn && sourceFilterPanel) {
+        filterSourceBtn.addEventListener('click', () => {
+            sourceFilterPanel.classList.toggle('hidden');
         });
     }
 
@@ -819,8 +873,25 @@ document.addEventListener('DOMContentLoaded', () => {
     function appendJobCards(newJobs) {
         if (!newJobs || newJobs.length === 0) return;
         
+        const query = quickFilterInput ? quickFilterInput.value.trim().toLowerCase() : '';
+        const filteredNewJobs = newJobs.filter(j => {
+            if (selectedSources.size > 0 && !selectedSources.has(j.source)) return false;
+            if (query) {
+                const title = (j.title || '').toLowerCase();
+                const company = (j.company || '').toLowerCase();
+                const loc = (j.location || '').toLowerCase();
+                const skills = (j.skills ? j.skills.join(' ') : '').toLowerCase();
+                if (!(title.includes(query) || company.includes(query) || loc.includes(query) || skills.includes(query))) {
+                    return false;
+                }
+            }
+            return true;
+        });
+
+        if (filteredNewJobs.length === 0) return;
+
         const tempContainer = document.createElement('div');
-        tempContainer.innerHTML = newJobs.map(createJobCardHtml).join('');
+        tempContainer.innerHTML = filteredNewJobs.map(createJobCardHtml).join('');
         
         while (tempContainer.firstChild) {
             jobsGrid.appendChild(tempContainer.firstChild);

@@ -256,7 +256,14 @@
                         <i class="fa-solid fa-magnifying-glass toolbar-search-icon"></i>
                         <input type="text" id="quick-filter-input" placeholder="Filter title, company, location...">
                     </div>
+                    <button id="filter-source-btn" class="toolbar-filter-btn" title="Filter by Site"><i class="fa-solid fa-filter"></i></button>
                     <button id="alert-this-search-btn" class="toolbar-filter-btn" title="Filter & Alerts"><i class="fa-solid fa-sliders"></i></button>
+                </div>
+            </div>
+            <div id="source-filter-panel" class="hidden" style="margin-bottom: 16px; padding: 12px 16px; background: var(--bg-card); border-radius: var(--radius-sm); box-shadow: var(--shadow-card); border: 1px solid var(--border-color);">
+                <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 10px;">Filter by Job Board / Site:</div>
+                <div id="source-filter-chips" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <!-- Rendered dynamically by JS -->
                 </div>
             </div>
 
@@ -513,6 +520,6 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=3.5.4"></script>
+    <script src="/static/app.js?v=3.5.5"></script>
 </body>
 </html>

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     STATIC_DIR: str = "static"
 
+    # n8n Automation Settings
+    N8N_WEBHOOK_URL: Optional[str] = "http://localhost:5678/webhook-test/fc70cd9e-4855-4314-84a9-43328114a702"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

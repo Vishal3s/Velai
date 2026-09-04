@@ -118,3 +118,47 @@ async def generate_application_package(
     }
 
     return await apply_agent.prepare_application_package(user_info, job_dict, match_analysis)
+
+
+@router.post("/apply-n8n")
+async def trigger_n8n_application(
+    job_id: int,
+    override_webhook_url: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Generate Gemini AI application package & trigger n8n webhook auto-application."""
+    job = db.query(Job).filter(Job.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+
+    latest_resume = db.query(Resume).filter(Resume.user_id == current_user.id).order_by(Resume.id.desc()).first()
+    resume_text = latest_resume.raw_text if latest_resume else f"Candidate {current_user.full_name or current_user.email}"
+    resume_path = latest_resume.filepath if latest_resume else None
+
+    match_analysis = await gemini_matcher.analyze_match(
+        resume_text=resume_text,
+        job_description=job.description or job.title,
+        job_title=job.title
+    )
+
+    user_info = {
+        "email": current_user.email,
+        "full_name": current_user.full_name or current_user.email.split("@")[0]
+    }
+    job_dict = {
+        "id": job.id,
+        "title": job.title,
+        "company": job.company,
+        "location": job.location,
+        "source_portal": job.source_portal,
+        "url": job.url
+    }
+
+    return await apply_agent.trigger_n8n_auto_apply(
+        user_info=user_info,
+        job=job_dict,
+        match_analysis=match_analysis,
+        resume_filepath=resume_path,
+        override_webhook_url=override_webhook_url
+    )
